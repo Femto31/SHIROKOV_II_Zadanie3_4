@@ -1,0 +1,101 @@
+Практическая часть. Задания 3 и 4 (МДК.02.02)
+
+Задание 3. Структура проекта и интеграция
+
+3.1. Выбор архитектурного паттерна
+
+Сравнительная таблица паттернов:
+
+| Паттерн | Преимущества | Недостатки | Подходит для складской системы? |
+|---------|--------------|------------|----------------------------------|
+| Layered | Простота, чёткое разделение | Жёсткая связанность | Да |
+| MVC | Разделение модели и представления | Нет контроллеров во Flask | Частично |
+| Feature-based | Группировка по функционалу | Дублирование кода | Да |
+| Clean Architecture | Высокая тестируемость | Сложность | Нет |
+
+Выбранный паттерн: Layered с элементами Feature-based. Обоснование: для Flask-приложения склада важна простота и скорость разработки.
+
+3.2. Физическая структура проекта
+
+warehouse_backend/
+├── app/
+│   ├── auth/
+│   │   ├── routes.py
+│   │   ├── services.py
+│   │   └── models.py
+│   ├── products/
+│   │   ├── routes.py
+│   │   ├── services.py
+│   │   └── models.py
+│   ├── orders/
+│   │   ├── routes.py
+│   │   ├── services.py
+│   │   └── models.py
+│   ├── inventory/
+│   │   ├── routes.py
+│   │   ├── services.py
+│   │   └── models.py
+│   └── __init__.py
+├── config/
+├── tests/
+├── migrations/
+├── requirements.txt
+├── .env.example
+└── run.py
+
+3.3. Диаграмма зависимостей
+
+auth → (не зависит)
+products → auth
+inventory → products, auth
+orders → inventory, products, auth
+Циклических зависимостей нет.
+
+3.4. Формат данных JSON и пример
+
+Выбран JSON. Пример ответа GET /products:
+{
+  "products": [
+    {"id": 1, "name": "Клавиатура", "price": 1200.50, "quantity_in_stock": 45},
+    {"id": 2, "name": "Мышь", "price": 850.00, "quantity_in_stock": 120}
+  ],
+  "total_count": 2
+}
+
+3.5. Транспортный протокол
+
+Выбран HTTP (HTTPS). Обоснование: REST API, простота реализации, поддержка методов GET/POST/PUT/DELETE.
+
+Задание 4. API и форматы данных
+
+4.1. REST API для модуля "Товары"
+
+| Метод | URL | Параметры | Тело запроса | Ответ | Коды |
+|-------|-----|-----------|--------------|-------|------|
+| GET | /products | ?limit, offset | – | {products: [...], total} | 200,400 |
+| GET | /products/{id} | id | – | {id, name, price} | 200,404 |
+| POST | /products | – | {name, price} | созданный объект | 201,400 |
+| PUT | /products/{id} | id | {price} | обновлённый объект | 200,404,400 |
+
+4.2. Интеграция Orders и Inventory
+
+Источник: модуль Orders. Приёмник: модуль Inventory.
+Процесс:
+1. POST /orders → сервис orders
+2. Для каждой позиции → POST /inventory/reserve
+3. Inventory проверяет остатки → возвращает успех или ошибку
+4. Если всё успешно – создаётся заказ, иначе откат.
+Способ обмена: синхронный HTTP.
+
+4.3. Сопоставление полей Order и Inventory
+
+| Поле Order | Поле Inventory |
+|------------|----------------|
+| order.id | source_document_id + source_type='order' |
+| order.order_date | movement_date |
+| order.status | movement_type='reserve' |
+| order_item.product_id | product_id |
+| order_item.quantity | quantity |
+| order.user_id | created_by |
+
+Назначение: отслеживание резервирования товаров для заказов.
